@@ -118,7 +118,13 @@ jobs:
           source = source[:build_types.start()] + replacement + source[build_types.end():]
           path.write_text(source)
           PY
-          keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | grep -m1 'SHA256:'
+          CERTIFICATE_SHA256="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | awk -F'SHA256: ' '/SHA256:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED_CERTIFICATE_SHA256="af50011946512e505f48ccffdc285cf9bab1b970ea44b6620b89cbbffb620502"
+          if [ "$CERTIFICATE_SHA256" != "$EXPECTED_CERTIFICATE_SHA256" ]; then
+            echo "::error::Release keystore certificate does not match the certificate pinned by Ali Connector."
+            exit 1
+          fi
+          echo "Release signing certificate matches the Ali Connector pin."
       - name: Resolve packages
         run: flutter pub get
 
