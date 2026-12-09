@@ -1,0 +1,43 @@
+# Ali Connector Android Bridge
+
+Status: source integration prepared; runtime verification pending.
+Date: 2026-12-09
+
+## Architecture
+
+- QX remains a standalone Flutter application.
+- Ali Connector remains a separately installed Android application with package ID `io.ali.connector`.
+- QX binds explicitly to `io.ali.connector/.AliConnectorEngineService`; it does not copy connector source, credentials, or data into QX.
+- Android IPC uses Messenger protocol version 1.
+- The QX Flutter layer accesses the native bridge through:
+  - MethodChannel: `qx/ali_connector`
+  - EventChannel: `qx/ali_connector/events`
+
+## Implemented source files
+
+- `android-host/qx-bridge/MainActivity.kt`: QX Android Messenger client, connection lifecycle, tool execution, approval decisions, and event forwarding.
+- `lib/services/ali_connector_bridge.dart`: Dart API for connect/disconnect/status/events/tool execution/approval.
+- `.github/workflows/build-android.yml`: copies the native host bridge into the generated Android platform and declares package visibility for `io.ali.connector`.
+
+## Security boundaries
+
+- The connector service remains responsible for authenticating the calling Android UID, QX package name, and the pinned signing certificate.
+- QX does not receive connector credential-store access or storage-management actions through this client.
+- Tool execution uses the fixed principal `user:default`; connector-side permission checks remain authoritative.
+- Approval decisions are sent with the original pending approval request ID.
+- IPC payload size remains bounded by the connector service.
+
+## Not yet verified
+
+- No APK was built, run, or installed.
+- No Android/Kotlin compile or physical-device Messenger test was performed.
+- The Dart bridge is an integration API and has not yet been connected to a visible QX screen.
+- The installed QX build must have the signing certificate pinned by Ali Connector; otherwise the service correctly rejects the caller.
+- The Android workflow was edited but was not dispatched, to avoid an APK build.
+
+## Next steps
+
+1. Run source-only/static validation where available, without invoking the APK build job.
+2. Confirm the QX signing certificate used by the intended installed build matches the connector's pinned digest.
+3. Connect the Dart bridge to the QX integrations experience without changing existing screens or workflows.
+4. Only after source validation and successful local IPC verification, consider a test APK with explicit user approval.
