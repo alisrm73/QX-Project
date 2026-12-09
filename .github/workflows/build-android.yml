@@ -84,9 +84,9 @@ jobs:
           source = path.read_text()
           if "signingConfigs.create(\"release\")" in source:
               raise SystemExit("Release signing configuration already exists; refusing an ambiguous patch.")
-          imports = "import java.io.FileInputStream\\nimport java.util.Properties\\n"
+          imports = "import java.io.FileInputStream\nimport java.util.Properties\n"
           source = imports + source
-          plugin_end = source.find("\\n}\\n")
+          plugin_end = source.find("\n}\n")
           if plugin_end < 0:
               raise SystemExit("Could not locate generated Gradle plugins block.")
           properties = '''
@@ -97,7 +97,7 @@ jobs:
           }
           '''
           source = source[:plugin_end + 3] + properties + source[plugin_end + 3:]
-          build_types = re.search(r"    buildTypes\\s*\\{.*?\\n    \\}", source, re.S)
+          build_types = re.search(r"    buildTypes\s*\{.*?\n    \}", source, re.S)
           if not build_types:
               raise SystemExit("Could not safely locate generated release buildTypes block.")
           replacement = '''
