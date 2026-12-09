@@ -17,6 +17,8 @@ Date: 2026-12-09
 
 - `android-host/qx-bridge/MainActivity.kt`: QX Android Messenger client, connection lifecycle, tool execution, approval decisions, and event forwarding.
 - `lib/services/ali_connector_bridge.dart`: Dart API for connect/disconnect/status/events/tool execution/approval.
+- `lib/screens/ali_connector_page.dart`: QX screen for connection state, service catalogue, tool execution, and approval decisions.
+- `lib/screens/settings_page.dart`: entry point to the integration screen.
 - `.github/workflows/build-android.yml`: copies the native host bridge into the generated Android platform and declares package visibility for `io.ali.connector`.
 
 ## Security boundaries
@@ -31,7 +33,7 @@ Date: 2026-12-09
 
 - No APK was built, run, or installed.
 - No Android/Kotlin compile or physical-device Messenger test was performed.
-- The Dart bridge is an integration API and has not yet been connected to a visible QX screen.
+- The Dart bridge and integration screen are connected in source; the screen is accessible from Settings. They have not yet been compiled or exercised on Android.
 - The installed QX build must have the signing certificate pinned by Ali Connector; otherwise the service correctly rejects the caller.
 - The Android workflow was edited but was not dispatched, to avoid an APK build.
 
