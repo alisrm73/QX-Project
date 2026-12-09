@@ -59,9 +59,20 @@ class _AliConnectorPageState extends State<AliConnectorPage> {
       } else if (type == 'catalog' && payload != null) {
         try {
           final decoded = jsonDecode(payload);
-          _tools = decoded is List
+          final connectors = decoded is List
               ? decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
-              : const [];
+              : const <Map<String, dynamic>>[];
+          _tools = [
+            for (final connector in connectors)
+              if (connector['operations'] is List)
+                for (final operation in connector['operations'] as List)
+                  if (operation is Map)
+                    <String, dynamic>{
+                      ...Map<String, dynamic>.from(operation),
+                      'connectorId': connector['connectorId'],
+                      'connectorName': connector['name'],
+                    },
+          ];
         } catch (_) {
           _message = 'وصلت قائمة أدوات بصيغة غير مفهومة';
         }
@@ -117,10 +128,56 @@ class _AliConnectorPageState extends State<AliConnectorPage> {
       setState(() => _message = 'بيانات تنفيذ الأداة غير مكتملة؛ لم يُرسل أي طلب');
       return;
     }
+
+    var input = <String, dynamic>{};
+    final schema = tool['inputSchema'];
+    final properties = schema is Map ? schema['properties'] : null;
+    if (properties is Map && properties.isNotEmpty) {
+      final controller = TextEditingController(text: '{}');
+      final raw = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('مدخلات الأداة: $operationId'),
+          content: TextField(
+            controller: controller,
+            minLines: 3,
+            maxLines: 8,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'بيانات JSON',
+              hintText: '{ }',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: const Text('متابعة'),
+            ),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (raw == null) return;
+      try {
+        final decodedInput = jsonDecode(raw);
+        if (decodedInput is! Map) throw const FormatException('Expected a JSON object');
+        input = Map<String, dynamic>.from(decodedInput);
+      } catch (_) {
+        if (mounted) setState(() => _message = 'بيانات JSON غير صالحة؛ لم يُرسل أي طلب');
+        return;
+      }
+    }
+
     try {
       final result = await _bridge.executeTool(
         connectorId: connectorId,
         operationId: operationId,
+        input: input,
       );
       if (!mounted) return;
       await showDialog<void>(
@@ -236,7 +293,13 @@ class _AliConnectorPageState extends State<AliConnectorPage> {
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.extension_rounded, color: Color(0xFF25B99A)),
                         title: Text((tool['name'] ?? tool['title'] ?? tool['id'] ?? 'أداة').toString()),
-                        subtitle: Text((tool['description'] ?? tool['connectorId'] ?? '').toString()),
+                        subtitle: Text([
+                          if ((tool['description'] ?? '').toString().isNotEmpty)
+                            tool['description'].toString(),
+                          (tool['connectorName'] ?? tool['connectorId'] ?? '').toString(),
+                          if ((tool['access'] ?? '').toString().isNotEmpty)
+                            'الصلاحية: ${tool['access']}',
+                        ].where((part) => part.isNotEmpty).join(' • ')),
                         trailing: IconButton(
                           tooltip: 'تشغيل الأداة',
                           icon: const Icon(Icons.play_circle_outline, color: Color(0xFF25B99A)),
