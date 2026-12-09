@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/local_profile_store.dart';
 import '../services/telegram_notification_service.dart';
 import '../services/telegram_settings_store.dart';
+import 'ali_connector_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, this.store, this.telegramStore});
@@ -244,7 +245,22 @@ class _SettingsPageState extends State<SettingsPage> {
                     icon: const Icon(Icons.save_outlined),
                     label: Text(_saving ? 'جارٍ الحفظ / Saving' : 'حفظ على الهاتف / Save locally'),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 20),
+                  Card(
+                    color: const Color(0xFF151923),
+                    child: ListTile(
+                      leading: const Icon(Icons.hub_rounded, color: Color(0xFF25B99A)),
+                      title: const Text('Ali Connector / الربط الخارجي'),
+                      subtitle: const Text('اتصال QX بمحرك الربط المستقل وإدارة الموافقات'),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AliConnectorPage(),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   const Divider(color: Color(0xFF343849)),
                   const SizedBox(height: 16),
                   const Text(
