@@ -35,8 +35,18 @@ jobs:
         run: |
           mkdir -p android/app/src/main/kotlin/com/qxstudio/qx_studio
           cp android-host/qx-bridge/MainActivity.kt android/app/src/main/kotlin/com/qxstudio/qx_studio/MainActivity.kt
-          sed -i '/<application/i\\    <queries>\\n        <package android:name="io.ali.connector" />\\n    </queries>' android/app/src/main/AndroidManifest.xml
-
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          manifest = path.read_text()
+          if 'android:name="io.ali.connector"' not in manifest:
+              manifest = manifest.replace(
+                  "<application",
+                  '    <queries>\\n        <package android:name="io.ali.connector" />\\n    </queries>\\n\\n    <application',
+                  1,
+              )
+          path.write_text(manifest)
+          PY
       - name: Resolve packages
         run: flutter pub get
 
