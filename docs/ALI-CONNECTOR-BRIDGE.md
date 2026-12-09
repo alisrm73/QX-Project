@@ -48,12 +48,15 @@ Date: 2026-12-09
 ## Signing gate
 
 - The engine validates both the QX package name and its signing-certificate SHA-256 digest.
-- The current QX workflow creates Android platform files during each run and does not configure a persistent release-signing keystore. The certificate observed on a previously inspected APK therefore cannot be assumed to match a future workflow build.
-- Do not weaken the engine's certificate validation. A stable, approved signing arrangement or a separately designed explicit pairing flow is required before a trustworthy APK connection test.
+- The QX workflow now requires a persistent release-signing keystore from GitHub Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. It fails before the build if any are missing; it no longer silently relies on a runner-generated debug certificate.
+- The keystore must remain private and must never be committed to the repository. The same key must be reused for future QX updates.
+- The connector currently pins the previously inspected APK certificate. After the persistent keystore is created, its SHA-256 certificate fingerprint must be read from `keytool` and the connector pin must be updated to that exact fingerprint before the two apps can authenticate.
+- GitHub Actions secrets are not configured by this source change. No signing key has been generated or uploaded, and no workflow has been run.
+- Do not weaken the engine's certificate validation.
 
 ## Next steps
 
-1. Resolve the signing gate without weakening caller authentication.
-2. Run source-only/static validation where available, without invoking the APK build job.
-3. Complete the QX integrations-experience entry point without changing existing screens or workflows.
-4. Only after source validation and a confirmed signing identity, consider a test APK with explicit user approval.
+1. Generate one persistent QX release keystore and add the four required GitHub Actions secrets.
+2. Update the connector's pinned SHA-256 digest to the certificate fingerprint of that keystore.
+3. Run source-only/static validation without invoking the APK build job.
+4. Only after the signing identity is aligned and source validation passes, consider a test APK with explicit user approval.
