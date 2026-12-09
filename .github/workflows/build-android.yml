@@ -40,6 +40,27 @@ jobs:
           cp -R android_shell/android ./android
           rm -rf android_shell
 
+      - name: Fix file_picker Kotlin compilation on AGP 9
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat >> android/build.gradle <<'GRADLE'
+
+          // file_picker 11.0.3 skips its Kotlin Gradle Plugin on AGP 9
+          // when android.builtInKotlin=false. Compile this plugin explicitly
+          // and keep its bytecode compatible with the Java 17 app target.
+          subprojects {
+              if (name == "file_picker") {
+                  apply plugin: "org.jetbrains.kotlin.android"
+                  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                      compilerOptions {
+                          jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+                      }
+                  }
+              }
+          }
+          GRADLE
+
       - name: Install QX Ali Connector Messenger client
         shell: bash
         run: |
