@@ -49,10 +49,13 @@ class _AliConnectorPageState extends State<AliConnectorPage> {
         _message = switch (payload) {
           'connected' => 'تم الاتصال بمحرك Ali Connector',
           'disconnected' => 'انقطع الاتصال بمحرك Ali Connector',
+          'binding' => 'تم العثور على الخدمة، جارٍ التحقق من صلاحية الاتصال…',
+          'rejected' => 'رفض المحرك الاتصال: تحقق من هوية نسخة QX المسموح بها',
           _ => 'تعذّر إنشاء الاتصال بمحرك الربط',
         };
       } else if (type == 'status') {
-        _message = payload ?? 'حالة المحرك غير متاحة';
+        _connected = true;
+        _message = payload ?? 'محرك الربط متصل';
       } else if (type == 'catalog' && payload != null) {
         try {
           final decoded = jsonDecode(payload);
