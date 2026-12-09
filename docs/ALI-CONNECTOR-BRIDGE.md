@@ -37,9 +37,23 @@ Date: 2026-12-09
 - The installed QX build must have the signing certificate pinned by Ali Connector; otherwise the service correctly rejects the caller.
 - The Android workflow was edited but was not dispatched, to avoid an APK build.
 
+## Source corrections — 2026-12-09
+
+- The QX Messenger client now reports an authenticated connection only after receiving the engine's `status` event. A successful Android bind alone is not treated as authentication.
+- The QX screen now expands the engine's connector-grouped catalogue into individual operations, preserving each parent connector ID.
+- Operations with declared input properties prompt for a JSON object; invalid JSON is rejected locally before any IPC request is sent.
+- Source inspection confirmed the service component, protocol version, message IDs, event names, and request field names agree between the two applications.
+- These are source-level corrections only. No Flutter analysis, Kotlin compilation, Android runtime test, APK build, launch, or installation has been performed.
+
+## Signing gate
+
+- The engine validates both the QX package name and its signing-certificate SHA-256 digest.
+- The current QX workflow creates Android platform files during each run and does not configure a persistent release-signing keystore. The certificate observed on a previously inspected APK therefore cannot be assumed to match a future workflow build.
+- Do not weaken the engine's certificate validation. A stable, approved signing arrangement or a separately designed explicit pairing flow is required before a trustworthy APK connection test.
+
 ## Next steps
 
-1. Run source-only/static validation where available, without invoking the APK build job.
-2. Confirm the QX signing certificate used by the intended installed build matches the connector's pinned digest.
-3. Connect the Dart bridge to the QX integrations experience without changing existing screens or workflows.
-4. Only after source validation and successful local IPC verification, consider a test APK with explicit user approval.
+1. Resolve the signing gate without weakening caller authentication.
+2. Run source-only/static validation where available, without invoking the APK build job.
+3. Complete the QX integrations-experience entry point without changing existing screens or workflows.
+4. Only after source validation and a confirmed signing identity, consider a test APK with explicit user approval.
