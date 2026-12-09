@@ -87,10 +87,22 @@ class MainActivity : FlutterActivity() {
                 }
                 "resolveApproval" -> {
                     val requestId = call.argument<String>("requestId").orEmpty()
+                    val target = service
                     if (requestId.isBlank()) result.error("INVALID_ARGUMENT", "Missing request id", null)
-                    else sendRequest(MSG_RESOLVE_APPROVAL, result) {
-                        putString(KEY_REQUEST_ID, requestId)
-                        putBoolean(KEY_APPROVED, call.argument<Boolean>("approved") ?: false)
+                    else if (!registered || target == null) result.error("NOT_CONNECTED", "Connect to Ali Connector first", null)
+                    else {
+                        try {
+                            target.send(Message.obtain(null, MSG_RESOLVE_APPROVAL).apply {
+                                data = Bundle().apply {
+                                    putString(KEY_REQUEST_ID, requestId)
+                                    putBoolean(KEY_APPROVED, call.argument<Boolean>("approved") ?: false)
+                                }
+                                replyTo = incoming
+                            })
+                            result.success(true)
+                        } catch (error: RemoteException) {
+                            result.error("SEND_FAILED", error.message, null)
+                        }
                     }
                 }
                 else -> result.notImplemented()
