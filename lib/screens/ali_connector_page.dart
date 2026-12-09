@@ -1,0 +1,247 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+
+import '../services/ali_connector_bridge.dart';
+
+class AliConnectorPage extends StatefulWidget {
+  const AliConnectorPage({super.key});
+
+  @override
+  State<AliConnectorPage> createState() => _AliConnectorPageState();
+}
+
+class _AliConnectorPageState extends State<AliConnectorPage> {
+  final _bridge = AliConnectorBridge.instance;
+  StreamSubscription<Map<String, dynamic>>? _subscription;
+  bool _connecting = false;
+  bool _connected = false;
+  String? _message;
+  List<Map<String, dynamic>> _tools = const [];
+  Map<String, dynamic>? _approval;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = _bridge.events.listen(_onEvent, onError: (_) {
+      if (mounted) setState(() => _message = 'تعذّر استقبال تحديثات محرك الربط');
+    });
+    _refreshStatus();
+  }
+
+  Future<void> _refreshStatus() async {
+    try {
+      final connected = await _bridge.isConnected;
+      if (mounted) setState(() => _connected = connected);
+    } catch (_) {
+      if (mounted) setState(() => _connected = false);
+    }
+  }
+
+  void _onEvent(Map<String, dynamic> event) {
+    if (!mounted) return;
+    final type = event['type']?.toString();
+    final payload = event['payload']?.toString();
+    setState(() {
+      if (type == 'connection') {
+        _connected = payload == 'connected';
+        _message = switch (payload) {
+          'connected' => 'تم الاتصال بمحرك Ali Connector',
+          'disconnected' => 'انقطع الاتصال بمحرك Ali Connector',
+          _ => 'تعذّر إنشاء الاتصال بمحرك الربط',
+        };
+      } else if (type == 'status') {
+        _message = payload ?? 'حالة المحرك غير متاحة';
+      } else if (type == 'catalog' && payload != null) {
+        try {
+          final decoded = jsonDecode(payload);
+          _tools = decoded is List
+              ? decoded.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+              : const [];
+        } catch (_) {
+          _message = 'وصلت قائمة أدوات بصيغة غير مفهومة';
+        }
+      } else if (type == 'approval' && payload != null) {
+        try {
+          final decoded = jsonDecode(payload);
+          _approval = decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+        } catch (_) {
+          _approval = null;
+        }
+      } else if (type == 'approval' && payload == null) {
+        _approval = null;
+      }
+    });
+  }
+
+  Future<void> _connect() async {
+    setState(() {
+      _connecting = true;
+      _message = null;
+    });
+    try {
+      final bound = await _bridge.connect();
+      if (!mounted) return;
+      if (!bound) {
+        setState(() => _message = 'تطبيق Ali Connector غير مثبت أو خدمة الربط غير متاحة');
+      } else {
+        setState(() => _message = 'جارٍ إكمال الاتصال بمحرك الربط…');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _message = 'تعذّر الاتصال. تأكد من تثبيت Ali Connector');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
+  Future<void> _disconnect() async {
+    try {
+      await _bridge.disconnect();
+      if (mounted) setState(() {
+        _connected = false;
+        _message = 'تم فصل الاتصال فقط؛ لم تُحذف بيانات أو إعدادات';
+      });
+    } catch (_) {
+      if (mounted) setState(() => _message = 'تعذّر فصل الاتصال');
+    }
+  }
+
+  Future<void> _resolveApproval(bool approved) async {
+    final item = _approval;
+    final id = item?['requestId']?.toString() ??
+        item?['id']?.toString() ??
+        item?['approvalId']?.toString();
+    if (id == null || id.isEmpty) {
+      setState(() => _message = 'طلب الموافقة لا يحتوي على معرّف صالح');
+      return;
+    }
+    try {
+      await _bridge.resolveApproval(requestId: id, approved: approved);
+      if (!mounted) return;
+      setState(() {
+        _approval = null;
+        _message = approved ? 'أُرسلت الموافقة إلى المحرك' : 'أُرسل الرفض إلى المحرك';
+      });
+    } catch (_) {
+      if (mounted) setState(() => _message = 'تعذّر إرسال قرار الموافقة');
+    }
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: const Color(0xFF0B0D13),
+        appBar: AppBar(
+          title: const Text('Ali Connector / الربط الخارجي'),
+          backgroundColor: const Color(0xFF0B0D13),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              color: const Color(0xFF151923),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Icon(Icons.hub_rounded, color: Color(0xFF25B99A), size: 30),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('محرك الربط المستقل', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                      Icon(_connected ? Icons.check_circle : Icons.link_off,
+                          color: _connected ? const Color(0xFF25B99A) : Colors.orangeAccent),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text(
+                      _connected ? 'متصل بالتطبيق المستقل' : 'غير متصل — تطبيق Ali Connector يعمل بشكل مستقل',
+                      style: const TextStyle(color: Color(0xFFB4B7C7)),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(children: [
+                      Expanded(child: FilledButton.icon(
+                        onPressed: _connecting || _connected ? null : _connect,
+                        icon: _connecting
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.link),
+                        label: Text(_connecting ? 'جارٍ الاتصال' : 'اتصال'),
+                      )),
+                      const SizedBox(width: 10),
+                      Expanded(child: OutlinedButton.icon(
+                        onPressed: _connected ? _disconnect : null,
+                        icon: const Icon(Icons.link_off),
+                        label: const Text('فصل الاتصال'),
+                      )),
+                    ]),
+                    if (_message != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_message!, style: const TextStyle(color: Color(0xFFAA9FFF))),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Card(
+              color: const Color(0xFF151923),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('الخدمات والأدوات المتاحة', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 8),
+                  if (!_connected)
+                    const Text('اتصل بالمحرك لعرض الأدوات التي يعلن عنها.', style: TextStyle(color: Color(0xFF9DA2B4)))
+                  else if (_tools.isEmpty)
+                    const Text('لم تصل قائمة أدوات بعد.', style: TextStyle(color: Color(0xFF9DA2B4)))
+                  else
+                    for (final tool in _tools)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.extension_rounded, color: Color(0xFF25B99A)),
+                        title: Text((tool['name'] ?? tool['title'] ?? tool['id'] ?? 'أداة').toString()),
+                        subtitle: Text((tool['description'] ?? tool['connectorId'] ?? '').toString()),
+                      ),
+                ]),
+              ),
+            ),
+            if (_approval != null) ...[
+              const SizedBox(height: 14),
+              Card(
+                color: const Color(0xFF29234F),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('طلب موافقة معلّق', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    const SizedBox(height: 8),
+                    Text((_approval!['description'] ?? _approval!['operation'] ?? _approval!['message'] ?? 'المحرك ينتظر قرارك').toString()),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: FilledButton(
+                        onPressed: () => _resolveApproval(true),
+                        child: const Text('موافقة'),
+                      )),
+                      const SizedBox(width: 10),
+                      Expanded(child: OutlinedButton(
+                        onPressed: () => _resolveApproval(false),
+                        child: const Text('رفض'),
+                      )),
+                    ]),
+                  ]),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            const Text(
+              'QX يتصل بخدمة مستقلة. حذف Ali Connector لا يحذف مشاريع QX، وفصل الاتصال لا يحذف بيانات أي من التطبيقين.',
+              style: TextStyle(color: Color(0xFF85899B), height: 1.5),
+            ),
+          ],
+        ),
+      );
+}
