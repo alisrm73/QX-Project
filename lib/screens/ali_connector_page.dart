@@ -110,6 +110,34 @@ class _AliConnectorPageState extends State<AliConnectorPage> {
     }
   }
 
+  Future<void> _executeTool(Map<String, dynamic> tool) async {
+    final connectorId = (tool['connectorId'] ?? tool['connector_id'])?.toString();
+    final operationId = (tool['operationId'] ?? tool['operation_id'] ?? tool['id'])?.toString();
+    if (connectorId == null || connectorId.isEmpty || operationId == null || operationId.isEmpty) {
+      setState(() => _message = 'بيانات تنفيذ الأداة غير مكتملة؛ لم يُرسل أي طلب');
+      return;
+    }
+    try {
+      final result = await _bridge.executeTool(
+        connectorId: connectorId,
+        operationId: operationId,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('نتيجة تنفيذ الأداة'),
+          content: SingleChildScrollView(child: SelectableText(result)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق')),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _message = 'فشل تنفيذ الأداة: $error');
+    }
+  }
+
   Future<void> _resolveApproval(bool approved) async {
     final item = _approval;
     final id = item?['requestId']?.toString() ??
@@ -209,6 +237,11 @@ class _AliConnectorPageState extends State<AliConnectorPage> {
                         leading: const Icon(Icons.extension_rounded, color: Color(0xFF25B99A)),
                         title: Text((tool['name'] ?? tool['title'] ?? tool['id'] ?? 'أداة').toString()),
                         subtitle: Text((tool['description'] ?? tool['connectorId'] ?? '').toString()),
+                        trailing: IconButton(
+                          tooltip: 'تشغيل الأداة',
+                          icon: const Icon(Icons.play_circle_outline, color: Color(0xFF25B99A)),
+                          onPressed: () => _executeTool(tool),
+                        ),
                       ),
                 ]),
               ),
