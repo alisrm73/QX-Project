@@ -34,7 +34,7 @@ class MainActivity : FlutterActivity() {
                     "type" to type,
                     "payload" to message.data.getString(KEY_PAYLOAD_JSON)
                 ))
-                if (type == "status") eventSink?.success(mapOf("type" to "connection", "payload" to "binding"))
+                if (type == "status") eventSink?.success(mapOf("type" to "connection", "payload" to "connected"))
             }
             MSG_RESULT -> {
                 val id = message.data.getString(KEY_REQUEST_ID)
@@ -60,7 +60,7 @@ class MainActivity : FlutterActivity() {
                     replyTo = incoming
                 })
                 registered = true
-                eventSink?.success(mapOf("type" to "connection", "payload" to "connected"))
+                eventSink?.success(mapOf("type" to "connection", "payload" to "binding"))
             } catch (error: RemoteException) {
                 registered = false
                 eventSink?.success(mapOf("type" to "connection", "payload" to "error"))
