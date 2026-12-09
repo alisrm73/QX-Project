@@ -42,7 +42,11 @@ jobs:
           if 'android:name="io.ali.connector"' not in manifest:
               manifest = manifest.replace(
                   "<application",
-                  '    <queries>\\n        <package android:name="io.ali.connector" />\\n    </queries>\\n\\n    <application',
+                  """    <queries>
+        <package android:name="io.ali.connector" />
+    </queries>
+
+    <application""",
                   1,
               )
           path.write_text(manifest)
