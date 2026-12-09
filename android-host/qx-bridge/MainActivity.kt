@@ -30,11 +30,14 @@ class MainActivity : FlutterActivity() {
         when (message.what) {
             MSG_EVENT -> {
                 val type = message.data.getString(KEY_EVENT_TYPE)
+                if (type == "status") {
+                    registered = true
+                    eventSink?.success(mapOf("type" to "connection", "payload" to "connected"))
+                }
                 eventSink?.success(mapOf(
                     "type" to type,
                     "payload" to message.data.getString(KEY_PAYLOAD_JSON)
                 ))
-                if (type == "status") eventSink?.success(mapOf("type" to "connection", "payload" to "connected"))
             }
             MSG_RESULT -> {
                 val id = message.data.getString(KEY_REQUEST_ID)
@@ -59,7 +62,6 @@ class MainActivity : FlutterActivity() {
                     data = Bundle().apply { putInt(KEY_PROTOCOL_VERSION, PROTOCOL_VERSION) }
                     replyTo = incoming
                 })
-                registered = true
                 eventSink?.success(mapOf("type" to "connection", "payload" to "binding"))
             } catch (error: RemoteException) {
                 registered = false
