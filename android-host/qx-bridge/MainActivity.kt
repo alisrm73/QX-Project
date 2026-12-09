@@ -28,16 +28,23 @@ class MainActivity : FlutterActivity() {
 
     private val incoming = Messenger(Handler(Looper.getMainLooper()) { message ->
         when (message.what) {
-            MSG_EVENT -> eventSink?.success(mapOf(
-                "type" to message.data.getString(KEY_EVENT_TYPE),
-                "payload" to message.data.getString(KEY_PAYLOAD_JSON)
-            ))
+            MSG_EVENT -> {
+                val type = message.data.getString(KEY_EVENT_TYPE)
+                eventSink?.success(mapOf(
+                    "type" to type,
+                    "payload" to message.data.getString(KEY_PAYLOAD_JSON)
+                ))
+                if (type == "status") eventSink?.success(mapOf("type" to "connection", "payload" to "binding"))
+            }
             MSG_RESULT -> {
                 val id = message.data.getString(KEY_REQUEST_ID)
                 val result = id?.let { pending.remove(it) }
                 if (result != null) {
                     if (message.data.getBoolean(KEY_OK, false)) result.success(message.data.getString(KEY_RESULT_JSON))
                     else result.error("ALI_CONNECTOR", message.data.getString(KEY_ERROR) ?: "Request failed", null)
+                } else if (id == null && !message.data.getBoolean(KEY_OK, false)) {
+                    registered = false
+                    eventSink?.success(mapOf("type" to "connection", "payload" to "rejected"))
                 }
             }
         }
