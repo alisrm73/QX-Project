@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Android APK (No Secrets)
 
 'on':
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build signed QX Studio APK
+    name: Build QX Studio APK (debug-signed)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -63,81 +63,6 @@ jobs:
           path.write_text(manifest)
           PY
 
-      - name: Configure persistent Android release signing
-        shell: bash
-        env:
-          ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [ -z "\${!name:-}" ]; then
-              echo "::error::Missing required GitHub Actions secret: $name"
-              exit 1
-            fi
-          done
-          KEYSTORE_PATH="$RUNNER_TEMP/qx-release-key.jks"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          cat > android/key.properties <<EOF
-          storeFile=$KEYSTORE_PATH
-          storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
-          keyPassword=$ANDROID_KEY_PASSWORD
-          EOF
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          path = Path("android/app/build.gradle.kts")
-          if not path.is_file():
-              raise SystemExit("Generated Kotlin Gradle file not found.")
-          source = path.read_text()
-          if 'create("release")' in source:
-              raise SystemExit("Release signing configuration already exists.")
-          source = "import java.io.FileInputStream\nimport java.util.Properties\n" + source
-          plugin_end = source.find("\n}\n")
-          if plugin_end < 0:
-              raise SystemExit("Could not locate Gradle plugins block.")
-          properties = '''
-          val keystoreProperties = Properties()
-          val keystorePropertiesFile = rootProject.file("key.properties")
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-          }
-          '''
-          source = source[:plugin_end + 3] + properties + source[plugin_end + 3:]
-          build_types = re.search(r"    buildTypes\s*\{.*?\n    \}", source, re.S)
-          if not build_types:
-              raise SystemExit("Could not locate release buildTypes block.")
-          replacement = '''
-              signingConfigs {
-                  create("release") {
-                      keyAlias = keystoreProperties["keyAlias"] as String
-                      keyPassword = keystoreProperties["keyPassword"] as String
-                      storeFile = file(keystoreProperties["storeFile"] as String)
-                      storePassword = keystoreProperties["storePassword"] as String
-                  }
-              }
-
-              buildTypes {
-                  getByName("release") {
-                      signingConfig = signingConfigs.getByName("release")
-                  }
-              }'''
-          source = source[:build_types.start()] + replacement + source[build_types.end():]
-          path.write_text(source)
-          PY
-          CERTIFICATE_SHA256="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | awk -F'SHA256: ' '/SHA256:/ {print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          EXPECTED_CERTIFICATE_SHA256="af50011946512e505f48ccffdc285cf9bab1b970ea44b6620b89cbbffb620502"
-          if [ "$CERTIFICATE_SHA256" != "$EXPECTED_CERTIFICATE_SHA256" ]; then
-            echo "::error::Release keystore certificate does not match the Ali Connector pin."
-            exit 1
-          fi
-          echo "Release signing certificate matches the Ali Connector pin."
-
       - name: Resolve packages
         run: flutter pub get
 
@@ -147,12 +72,15 @@ jobs:
       - name: Test
         run: flutter test
 
-      - name: Build APK
+      # Flutter's generated Android template signs release-mode APKs with
+      # the local debug signing config unless a custom release key is supplied.
+      # This workflow intentionally reads no repository secrets or passwords.
+      - name: Build APK (temporary debug signature)
         run: flutter build apk --release
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: QX-Studio-Android-APK
+          name: QX-Studio-Android-APK-Debug-Signed
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
