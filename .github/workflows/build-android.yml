@@ -31,6 +31,11 @@ jobs:
           flutter create --platforms=android --org com.qxstudio --project-name qx_studio android_shell
           cp -R android_shell/android ./android
           rm -rf android_shell
+      - name: Install QX Ali Connector Messenger client
+        run: |
+          mkdir -p android/app/src/main/kotlin/com/qxstudio/qx_studio
+          cp android-host/qx-bridge/MainActivity.kt android/app/src/main/kotlin/com/qxstudio/qx_studio/MainActivity.kt
+          sed -i '/<application/i\\    <queries>\\n        <package android:name="io.ali.connector" />\\n    </queries>' android/app/src/main/AndroidManifest.xml
 
       - name: Resolve packages
         run: flutter pub get
