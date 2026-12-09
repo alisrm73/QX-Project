@@ -48,15 +48,14 @@ Date: 2026-12-09
 ## Signing gate
 
 - The engine validates both the QX package name and its signing-certificate SHA-256 digest.
-- The QX workflow now requires a persistent release-signing keystore from GitHub Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. It fails before the build if any are missing; it no longer silently relies on a runner-generated debug certificate.
+- The persistent QX release keystore was created locally and the four required repository secrets were added by the repository owner: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Secret values are not readable through this repository inspection and were not copied into source.
+- The Ali Connector service on `main` pins certificate SHA-256 `af50011946512e505f48ccffdc285cf9bab1b970ea44b6620b89cbbffb620502`. This matches the fingerprint reported when the QX keystore was created.
+- The QX Android workflow now decodes the configured keystore, validates its alias/password, and compares its certificate fingerprint with the exact connector pin. A mismatch stops the workflow before dependency resolution, tests, or APK build.
 - The keystore must remain private and must never be committed to the repository. The same key must be reused for future QX updates.
-- The connector currently pins the previously inspected APK certificate. After the persistent keystore is created, its SHA-256 certificate fingerprint must be read from `keytool` and the connector pin must be updated to that exact fingerprint before the two apps can authenticate.
-- GitHub Actions secrets are not configured by this source change. No signing key has been generated or uploaded, and no workflow has been run.
-- Do not weaken the engine's certificate validation.
+- No workflow has been dispatched. No APK has been built, run, or installed. Runtime signing and Messenger authentication remain unverified.
 
 ## Next steps
 
-1. Generate one persistent QX release keystore and add the four required GitHub Actions secrets.
-2. Update the connector's pinned SHA-256 digest to the certificate fingerprint of that keystore.
-3. Run source-only/static validation without invoking the APK build job.
-4. Only after the signing identity is aligned and source validation passes, consider a test APK with explicit user approval.
+1. Complete source-only/static validation of the signing workflow and Android bridge without dispatching the APK workflow.
+2. After validation, request explicit approval before dispatching any workflow that resolves packages, runs tests, or builds an APK.
+3. Install and test both applications on Android only after the APK is produced with the verified persistent signing identity.
